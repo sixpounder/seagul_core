@@ -1,6 +1,6 @@
 [package]
 name = "seagul_core"
-version = "0.3.0"
+version = "0.3.1"
 authors = ["Andrea Coronese <sixpounder@protonmail.com>"]
 edition = "2024"
 description = "A library to encode (and decode) arbitrary information into images"
