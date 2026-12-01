@@ -20,7 +20,7 @@ impl DecodedImage {
     }
 
     /// Decoded data as a raw string
-    pub fn as_raw(&self) -> Cow<str> {
+    pub fn as_raw(&self) -> Cow<'_, str> {
         String::from_utf8_lossy(&self.data)
     }
 
@@ -79,9 +79,7 @@ impl<'a, R: std::io::Read + ?Sized> From<&mut R> for ImageDecoder<'a> {
 
         let img = image::load_from_memory(source_data.as_bytes()).unwrap();
 
-        let mut this = Self::default();
-        this.source_image = img;
-        this
+        ImageDecoder::<'_> { source_image: img, ..Default::default() }
     }
 }
 
@@ -147,11 +145,9 @@ impl<'a> ImageDecoder<'a> {
                         sequence_hint.remove(0);
                     }
 
-                    if sequence_hint.len() == target_sequence_len {
-                        if sequence_hint.as_slice() == target_sequence {
-                            hit_marker = true;
-                            break 'pixel_iter;
-                        }
+                    if sequence_hint.len() == target_sequence_len && sequence_hint.as_slice() == target_sequence {
+                        hit_marker = true;
+                        break 'pixel_iter;
                     }
                 }
                 iter_count = 0;
@@ -169,7 +165,7 @@ impl<'a> ImageDecoder<'a> {
     }
 }
 
-impl<'a> ImageRules for ImageDecoder<'_> {
+impl ImageRules for ImageDecoder<'_> {
     /// Skip the first `offset` bytes in the source buffer
     fn set_offset(&mut self, offset: usize) -> &mut Self {
         self.offset = offset;

@@ -41,9 +41,9 @@ impl<T: Primitive> From<[T; 3]> for Rgb<T> {
     }
 }
 
-impl<T: Primitive> Into<image::Rgb<T>> for Rgb<T> {
-    fn into(self) -> image::Rgb<T> {
-        image::Rgb([self.0, self.1, self.2])
+impl<T: Primitive> From<Rgb<T>> for image::Rgb<T> {
+    fn from(val: Rgb<T>) -> Self {
+        image::Rgb([val.0, val.1, val.2])
     }
 }
 
@@ -57,7 +57,7 @@ pub enum RgbChannel {
 
 impl AsRef<RgbChannel> for RgbChannel {
     fn as_ref(&self) -> &RgbChannel {
-        &self
+        self
     }
 }
 
@@ -111,7 +111,12 @@ pub enum ImageFormat {
 
 impl From<image::ImageFormat> for ImageFormat {
     fn from(f: image::ImageFormat) -> Self {
-        f.into()
+        match f {
+            image::ImageFormat::Jpeg => ImageFormat::Jpeg,
+            image::ImageFormat::Png => ImageFormat::Png,
+            image::ImageFormat::Bmp => ImageFormat::Bmp,
+            _ => ImageFormat::Jpeg
+        }
     }
 }
 

@@ -33,12 +33,23 @@ impl ByteEncodeMap {
     pub fn len(&self) -> usize {
         self.affected_points.len()
     }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+}
+
+impl Default for ByteEncodeMap {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 /// Represents the result of an image encoded with `ImageEncoder` and offers saving methods
 #[derive(Debug)]
 pub struct EncodedImage {
     altered_image: image::DynamicImage,
+    #[allow(dead_code)]
     original_image: image::DynamicImage,
     map: Vec<ByteEncodeMap>,
 }
@@ -49,7 +60,7 @@ impl EncodedImage {
     }
 
     pub fn pixels_changed(&self) -> usize {
-        *&self.map.iter().fold(0, |acc, item| acc + item.len())
+        self.map.iter().fold(0, |acc, item| acc + item.len())
     }
 
     /// Writes decoded bytes into a new file at `path`, with the specified image format.
@@ -64,7 +75,7 @@ impl EncodedImage {
     where
         W: std::io::Write,
     {
-        ImageWriter::new(&self).write(writable, format)
+        ImageWriter::new(self).write(writable, format)
     }
 }
 
@@ -184,10 +195,7 @@ impl<R: std::io::Read + ?Sized> From<&mut R> for ImageEncoder {
 
         let img = image::load_from_memory(source_data.as_bytes()).unwrap();
 
-        let mut encoder = Self::default();
-        encoder.source_image = img;
-
-        encoder
+        ImageEncoder { source_image: img, ..Default::default() }
     }
 }
 
@@ -198,11 +206,11 @@ impl ImageEncoder {
     }
 
     /// Encodes arbitrary bytes into the source image for this decoder
-    pub fn encode_bytes<'a>(&self, data: &'a [u8]) -> Result<EncodedImage, String> {
+    pub fn encode_bytes(&self, data: &[u8]) -> Result<EncodedImage, String> {
         self.encode_data(data.as_bytes())
     }
 
-    fn encode_data<'a>(&self, data: &'a [u8]) -> Result<EncodedImage, String> {
+    fn encode_data(&self, data: &[u8]) -> Result<EncodedImage, String> {
         let img = &self.source_image;
         let mut encode_maps: Vec<ByteEncodeMap> = vec![];
         let encoding_channel = self.get_use_channel().into();
@@ -211,8 +219,8 @@ impl ImageEncoder {
         // Determine padding bits option
         let mut padding_bits = None;
         let unwrapped_padding_str;
-        if self.padding.is_some() {
-            unwrapped_padding_str = self.padding.as_ref().unwrap();
+        if let Some(padding) = &self.padding {
+            unwrapped_padding_str = padding;
             padding_bits = Some((*unwrapped_padding_str).as_bits::<Lsb0>());
         }
 
@@ -246,14 +254,6 @@ impl ImageEncoder {
                 .skip(real_offset)
                 .step_by(self.skip_c);
 
-            // while real_offset > 0 {
-            //     pixel_iter.next();
-            //     if let Some(_padding_bits_value) = padding_bits {
-            //         // TODO: put leading padding bits
-            //     }
-            //     real_offset -= 1;
-            // }
-
             let mut pixel_iter_counter = img.pixels().count();
 
             'encode_rounds: loop {
@@ -261,7 +261,7 @@ impl ImageEncoder {
                 'data_iter: for byte_to_encode in data_iterator {
                     let mut current_byte_iter_count = 0;
                     let mut current_byte_map = ByteEncodeMap::new();
-                    current_byte_map.encoded_byte = byte_to_encode.clone();
+                    current_byte_map.encoded_byte = *byte_to_encode;
 
                     let bits_to_encode = byte_to_bits(byte_to_encode);
 
@@ -273,11 +273,11 @@ impl ImageEncoder {
                                 [current_byte_iter_count..current_byte_iter_count + self.lsb_c];
 
                             if let Some(pixel_to_modify) = pixel_iter.next() {
-                                pixel_iter_counter = pixel_iter_counter - 1;
+                                pixel_iter_counter -= 1;
                                 let mut color_change = ColorChange(
                                     pixel_to_modify.0,
                                     pixel_to_modify.1,
-                                    pixel_to_modify.2.clone().into(),
+                                    (*pixel_to_modify.2).into(),
                                     Rgb::from([0, 0, 0]),
                                 );
                                 let bits_to_modify = pixel_to_modify
@@ -289,7 +289,7 @@ impl ImageEncoder {
 
                                 put_bits(bits_to_encode_slice, bits_to_modify, &self.lsb_c);
     
-                                color_change.3 = pixel_to_modify.2.clone().into();
+                                color_change.3 = (*pixel_to_modify.2).into();
                                 current_byte_map.affected_points.push(color_change);
                                 current_byte_iter_count += self.lsb_c;
                             } else {

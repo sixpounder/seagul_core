@@ -2,10 +2,9 @@
 name = "seagul_core"
 version = "0.3.0"
 authors = ["Andrea Coronese <sixpounder@protonmail.com>"]
-edition = "2018"
+edition = "2024"
 description = "A library to encode (and decode) arbitrary information into images"
 readme = "README.md"
-homepage = "https://github.com/sixpounder/seagul_core"
 repository = "https://github.com/sixpounder/seagul_core"
 license = "GPL-2.0"
 
